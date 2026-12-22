@@ -1,0 +1,192 @@
+{
+  "version": "2.0.0",
+  "inputs": [
+    {
+      "id": "month",
+      "type": "promptString",
+      "description": "Target billing month (YYYY-MM, e.g. 2026-12)"
+    }
+  ],
+  "tasks": [
+    {
+      "label": "FinOps: Doctor",
+      "type": "shell",
+      "command": "uv",
+      "args": ["run", "finops", "doctor"],
+      "problemMatcher": [],
+      "options": {
+        "statusbar": {
+          "hide": false,
+          "label": "$(pulse) Doctor",
+          "detail": "Check .env, Drive/Sheets auth, Editor access, and folder marker"
+        }
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": true
+      }
+    },
+    {
+      "label": "FinOps: Status",
+      "type": "shell",
+      "command": "uv",
+      "args": ["run", "finops", "status"],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": [],
+      "options": {
+        "statusbar": {
+          "hide": false,
+          "label": "$(eye) Status",
+          "detail": "Preview Drive vs. local changes (read-only)"
+        }
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": true
+      }
+    },
+    {
+      "label": "FinOps: Pull from Drive",
+      "type": "shell",
+      "command": "uv",
+      "args": ["run", "finops", "pull-drive"],
+      "problemMatcher": [],
+      "options": {
+        "statusbar": {
+          "hide": false,
+          "label": "$(cloud-download) Pull",
+          "detail": "Download config, live Sheet cache, and new receipts from Drive"
+        }
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": true
+      }
+    },
+    {
+      "label": "FinOps: Push to Drive",
+      "type": "shell",
+      "command": "uv",
+      "args": ["run", "finops", "push-drive"],
+      "problemMatcher": [],
+      "options": {
+        "statusbar": {
+          "hide": true
+        }
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": true
+      }
+    },
+    {
+      "label": "FinOps: Sync (Pull -> Parse -> Push)",
+      "type": "shell",
+      "command": "uv",
+      "args": ["run", "finops", "sync"],
+      "problemMatcher": [],
+      "options": {
+        "statusbar": {
+          "hide": true
+        }
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": true
+      }
+    },
+    {
+      "label": "FinOps: Sync Month (+ Settlement PDF)",
+      "type": "shell",
+      "command": "uv",
+      "args": ["run", "finops", "sync", "--month", "${input:month}"],
+      "problemMatcher": [],
+      "options": {
+        "statusbar": {
+          "hide": true
+        }
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": true
+      }
+    },
+    {
+      "label": "FinOps: Parse Month",
+      "type": "shell",
+      "command": "uv",
+      "args": ["run", "finops", "parse", "--month", "${input:month}"],
+      "problemMatcher": [],
+      "options": {
+        "statusbar": {
+          "hide": true
+        }
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": true
+      }
+    },
+    {
+      "label": "FinOps: Build Settlement PDF",
+      "type": "shell",
+      "command": "uv",
+      "args": ["run", "finops", "build-report", "--month", "${input:month}"],
+      "problemMatcher": [],
+      "options": {
+        "statusbar": {
+          "hide": true
+        }
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": true
+      }
+    },
+    {
+      "label": "FinOps: Login (OAuth)",
+      "type": "shell",
+      "command": "uv",
+      "args": ["run", "finops", "login"],
+      "problemMatcher": [],
+      "options": {
+        "statusbar": {
+          "hide": true
+        }
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": true
+      }
+    },
+    {
+      "label": "FinOps: Check Leaks",
+      "type": "shell",
+      "command": "uv",
+      "args": ["run", "finops", "check-leaks"],
+      "problemMatcher": [],
+      "options": {
+        "statusbar": {
+          "hide": true
+        }
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": true
+      }
+    }
+  ]
+}
