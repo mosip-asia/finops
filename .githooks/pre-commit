@@ -1,0 +1,9 @@
+#!/usr/bin/env sh
+set -eu
+
+if command -v uv >/dev/null 2>&1; then
+  exec uv run --offline finops check-leaks --staged
+fi
+
+echo "[FAIL] uv not found on PATH; cannot run FinOps pre-commit leak check." >&2
+exit 1

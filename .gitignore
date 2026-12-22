@@ -1,0 +1,41 @@
+# Secrets and environment config
+.env
+.env.*
+!.env.example
+
+# Private operational config (real account IDs, grants, historical spend)
+config/*.yaml
+config/*.yml
+
+# Local state, raw receipts/statements, and generated artifacts
+drive_state.json
+reconciliation.json
+.finops-root.json
+.credentials
+*.key.json
+credentials*.json
+.finops-token.json
+token.json
+token.*.json
+client_secret*.json
+oauth_client*.json
+data/
+raw_stage/
+out/
+
+# Financial documents & spreadsheets (never commit receipts or statements)
+*.pdf
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.xlsx
+*.xls
+*.csv
+
+# Python & OS artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+.DS_Store
