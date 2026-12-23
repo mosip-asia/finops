@@ -110,17 +110,17 @@ class TestDriveClientAndAuth(unittest.TestCase):
             self.assertTrue(kwargs["includeItemsFromAllDrives"])
         self.assertEqual(files_res.calls[1][1]["pageToken"], "TOK2")
 
-    def test_upload_converts_xlsx_to_sheet_and_update_is_in_place(self) -> None:
-        xlsx = self.ws.root / "FinOps_Ledger.xlsx"
-        xlsx.write_bytes(b"PK-fake-xlsx")
+    def test_upload_and_update_file_in_place(self) -> None:
+        sample = self.ws.root / "sample.txt"
+        sample.write_bytes(b"hello finops")
         files_res = _FakeFilesResource()
         client = drive.DriveClient(_FakeService(files_res))
 
         created = client.upload_file(
-            xlsx,
+            sample,
             "ROOT",
             name="FinOps Ledger",
-            source_mime_type=drive.XLSX_MIME,
+            source_mime_type="text/plain",
             target_mime_type=drive.SHEET_MIME,
         )
         self.assertEqual(created["id"], "CREATED_1")
@@ -130,7 +130,7 @@ class TestDriveClientAndAuth(unittest.TestCase):
         self.assertEqual(create_kwargs["body"]["mimeType"], drive.SHEET_MIME)
         self.assertTrue(create_kwargs["supportsAllDrives"])
 
-        updated = client.update_file("SHEET_9", xlsx, source_mime_type=drive.XLSX_MIME)
+        updated = client.update_file("SHEET_9", sample, source_mime_type="text/plain")
         self.assertEqual(updated["id"], "SHEET_9")
         update_kwargs = files_res.calls[1][1]
         self.assertEqual(update_kwargs["fileId"], "SHEET_9")

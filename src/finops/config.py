@@ -28,8 +28,6 @@ REGISTRY_CACHE_HEADERS = (
     "aliases",
     "match_keywords",
 )
-CONFIG_FILES = ("registry.csv",)
-LIVE_SHEET_TABS = ("Promissory_Notes", "Historical", "Statement_Notes")
 PN_CACHE_HEADERS = (
     "pn_id",
     "pn_request_date",
@@ -442,13 +440,6 @@ def load_statement_rules(ws: Workspace) -> dict[str, dict[str, Any]]:
     return rules
 
 
-def load_statement_notes(ws: Workspace) -> dict[str, str]:
-    """Load optional unmatched-row notes from `data/FinOps_Ledger/statement_notes.csv`."""
-    return {
-        ref: str(rule["note"]) for ref, rule in load_statement_rules(ws).items() if rule["note"]
-    }
-
-
 def resolve_assignment(
     registry: dict[str, Any],
     account_id: str,
@@ -479,9 +470,7 @@ def load_drive_state(ws: Workspace) -> dict[str, Any]:
                 return loaded
     return {
         "folders": {},
-        "months": {},
         "files": {},
-        "config_files": {},
         "registry_sheet_id": None,
         "sheet_id": None,
         "reports": {},

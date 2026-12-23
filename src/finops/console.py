@@ -40,18 +40,3 @@ def fail(msg: str) -> None:
 def success(msg: str) -> None:
     """Print a bold green completion/summary message."""
     click.secho(msg, fg="green", bold=True)
-
-
-def diff_line(line: str, *, indent: str = "  ") -> None:
-    """Print one unified-diff line with git-style coloring."""
-    rendered = f"{indent}{line}"
-    if line.startswith(("+++", "---")):
-        click.secho(rendered, fg="cyan", bold=True)
-    elif line.startswith("@@"):
-        click.secho(rendered, fg="magenta")
-    elif line.startswith("+"):
-        click.secho(rendered, fg="green")
-    elif line.startswith("-"):
-        click.secho(rendered, fg="red")
-    else:
-        click.echo(rendered)

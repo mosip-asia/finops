@@ -404,12 +404,11 @@ def run_pull_drive(
     client: DriveClient | None = None,
     sheets_client: SheetsClient | None = None,
 ) -> None:
-    """Download `_config/Registry`, live Sheet tabs (into data/cache/), and Drive files."""
+    """Download `_config/Registry`, live Sheet tabs (into data/FinOps_Ledger/), and Drive files."""
     drive_client = _require_client(ws, settings, client)
     state = load_drive_state(ws)
     state.setdefault("folders", {})
     state.setdefault("files", {})
-    state.setdefault("config_files", {})
     state.setdefault("reports", {})
 
     resolved_root = resolve_root_id(drive_client, settings, state, root_id)
@@ -568,7 +567,6 @@ def run_push_drive(
     state = load_drive_state(ws)
     state.setdefault("folders", {})
     state.setdefault("files", {})
-    state.setdefault("config_files", {})
     state.setdefault("reports", {})
 
     resolved_root = (

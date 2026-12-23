@@ -8,7 +8,7 @@ from finops.config import (
     Workspace,
     load_historical_entries,
     load_promissory_notes,
-    load_statement_notes,
+    load_statement_rules,
     require_registry,
 )
 from finops.ledger import build_ledger_tables
@@ -42,9 +42,9 @@ class TestSeed(unittest.TestCase):
         self.assertEqual(len(require_registry(self.ws, self.settings)["accounts"]), 4)
         self.assertEqual(len(load_promissory_notes(self.ws, self.settings)), 1)
         self.assertEqual(len(load_historical_entries(self.ws, self.settings)), 3)
-        self.assertEqual(
-            load_statement_notes(self.ws)["EDC00001"], "Example note for an unmatched bank row"
-        )
+        rules = load_statement_rules(self.ws)
+        self.assertEqual(rules["EDC00001"]["note"], "Example note for an unmatched bank row")
+        self.assertTrue(rules["EDC00002"]["ignore"])
         tables = build_ledger_tables(self.ws, self.settings)
         self.assertEqual(tables["record_count"], 3)
 
@@ -54,14 +54,16 @@ class TestSeed(unittest.TestCase):
         second = run_seed(self.ws, self.settings, force=False)
         self.assertEqual(second["created"], [])
         self.assertEqual(len(second["skipped"]), 5)
-        self.assertEqual(load_statement_notes(self.ws), {"EDC1": "custom"})
+        custom_rules = load_statement_rules(self.ws)
+        self.assertEqual(list(custom_rules.keys()), ["EDC1"])
+        self.assertEqual(custom_rules["EDC1"]["note"], "custom")
 
         # Re-running with --force overwrites CSVs, NEVER overwrites .env
         third = run_seed(self.ws, self.settings, force=True)
         self.assertEqual(len(third["created"]), 4)
         self.assertEqual(third["skipped"], [self.ws.env_path])
         self.assertEqual(self.ws.env_path.read_text(encoding="utf-8"), "FINOPS_CURRENCY=USD\n")
-        self.assertIn("EDC00001", load_statement_notes(self.ws))
+        self.assertIn("EDC00001", load_statement_rules(self.ws))
 
 
 if __name__ == "__main__":
