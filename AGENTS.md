@@ -7,7 +7,7 @@
 - **Human-Operated Config:** Prefer **flat CSV files** read with `utf-8-sig` (Excel/Google Sheets BOM-safe) over nested YAML when non-engineers edit config. Keep secrets and environment-specific IDs in gitignored `.env`, paired with `.env.example`.
 
 ## Domain Terminology: PN vs. Settlement
-- **PN (Promissory Note)** = advance cash requested and received upfront (`pn_requested_thb`, `pn_received_thb` in `config/promissory_notes.csv`).
+- **PN (Promissory Note)** = advance cash requested and received upfront (`PN_Requested_*`, `PN_Received_*` in `FinOps Ledger → Promissory_Notes`, cached at `data/FinOps_Ledger/promissory_notes.csv`).
 - **Settlement** = submitting actual receipts (`Settlement_Receipts_<CURR>`, auto-summed from `Invoices` via `SUMIFS`), which may differ from the PN amount.
 - Always compute and preserve the variance and action on the `Promissory_Notes` tab:
   - `Settlement_Diff_<CURR>` = `PN_Received - Settlement_Receipts`

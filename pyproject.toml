@@ -1,7 +1,7 @@
 [project]
 name = "finops"
 version = "0.1.0"
-description = "Multi-cloud (GCP/AWS) and SaaS billing reconciliation, Looker Studio ledger sync, and reimbursement PDF reporting."
+description = "Multi-cloud (GCP/AWS) and SaaS billing reconciliation, live Google Sheets / Looker Studio ledger sync, and PN-to-Settlement PDF reporting."
 readme = "README.md"
 authors = [
     { name = "mosip-asia" }

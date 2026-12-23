@@ -43,7 +43,7 @@ def cli(ctx: click.Context) -> None:
     ctx.obj = CliContext(ws=ws, settings=Settings.from_env())
 
 
-@cli.command(help="Sign in to Google Drive API v3 via OAuth Desktop flow.")
+@cli.command(help="Sign in to Google Drive & Sheets APIs via OAuth Desktop flow.")
 @click.option(
     "--client-secrets",
     default=None,
@@ -110,7 +110,7 @@ def status(state: CliContext, root_id: str | None) -> None:
 @click.option(
     "--force",
     is_flag=True,
-    help="Re-download files and overwrite local CSV conflicts.",
+    help="Re-download raw files regardless of modifiedTime.",
 )
 @pass_cli
 def pull_drive(
@@ -168,11 +168,11 @@ def build_report(state: CliContext, month: str, grant: str | None) -> None:
 
 @cli.command(
     name="push-drive",
-    help="Upload _config/, raw files, Sheet (in-place), and Settlement PDFs.",
+    help="Sync _config/Registry, raw files, FinOps Ledger (in-place), and Settlement PDFs.",
 )
 @click.option("--root-id", default=None, help="Google Drive root folder ID override.")
 @click.option("--skip-config", is_flag=True, help="Skip syncing _config/Registry Sheet.")
-@click.option("--force", is_flag=True, help="Overwrite remote CSV changes on Drive.")
+@click.option("--force", is_flag=True, help="Force push even if remote state changed.")
 @pass_cli
 def push_drive(
     state: CliContext,
@@ -192,7 +192,7 @@ def push_drive(
 @cli.command(name="upload-drive", help="Alias for push-drive.")
 @click.option("--root-id", default=None, help="Google Drive root folder ID override.")
 @click.option("--skip-config", is_flag=True, help="Skip syncing _config/Registry Sheet.")
-@click.option("--force", is_flag=True, help="Overwrite remote CSV changes on Drive.")
+@click.option("--force", is_flag=True, help="Force push even if remote state changed.")
 @pass_cli
 def upload_drive(
     state: CliContext,

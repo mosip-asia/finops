@@ -91,7 +91,7 @@ def build_settlement_report(
     month: str,
     grant: str,
 ) -> pathlib.Path:
-    """Generate out/<YYYY-MM>-<GRANT>-Settlement.pdf and return its path."""
+    """Generate data/pn/settlements/<YYYY-MM>-<GRANT>-Settlement.pdf with clickable Drive links."""
     recon = run_reconciliation(ws, settings)
     registry = require_registry(ws, settings)
     drive_state = load_drive_state(ws)
