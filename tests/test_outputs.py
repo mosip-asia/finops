@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import pathlib
 import tempfile
 import unittest
@@ -242,10 +243,45 @@ class TestOutputs(unittest.TestCase):
         self.assertEqual(pn_rows[0][8], "=G2-H2")
         self.assertIn("Return to Finance", str(pn_rows[0][9]))
 
+        self.ws.drive_state_path.parent.mkdir(parents=True, exist_ok=True)
+        self.ws.drive_state_path.write_text(
+            json.dumps(
+                {
+                    "files": {
+                        "receipts/zoom/zoom_oct.pdf": {
+                            "url": "https://drive.google.com/file/d/FAKE_ZOOM_ID/view"
+                        },
+                        "receipts/github/gh_oct.pdf": {
+                            "url": "https://drive.google.com/file/d/FAKE_GH_ID/view"
+                        },
+                        "statements/kbank-202610.pdf": {
+                            "url": "https://drive.google.com/file/d/FAKE_KBANK_ID/view"
+                        },
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
         pdf = build_settlement_report(self.ws, self.settings, month="2026-10", grant="G1")
         self.assertEqual(pdf, self.ws.pn_settlements_dir / "2026-10-G1-Settlement.pdf")
         doc = pymupdf.open(pdf)
         self.assertEqual(len(doc), 5)  # summary + 2 invoices + 2 annotated KBank proof pages
+        p1_uris = {lk.get("uri") for lk in doc[0].get_links() if lk.get("uri")}
+        self.assertIn("https://drive.google.com/file/d/FAKE_ZOOM_ID/view", p1_uris)
+        self.assertIn("https://drive.google.com/file/d/FAKE_GH_ID/view", p1_uris)
+        self.assertIn("https://drive.google.com/file/d/FAKE_KBANK_ID/view", p1_uris)
+        p1_text = str(doc[0].get_text("text"))
+        self.assertIn("kbank-202610.pdf", p1_text)
+        self.assertIn("https://drive.google.com/file/d/FAKE_KBANK_ID/view", p1_text)
+        evidence_uris = {
+            lk.get("uri")
+            for page_idx in range(1, len(doc))
+            for lk in doc[page_idx].get_links()
+            if lk.get("uri")
+        }
+        self.assertIn("https://drive.google.com/file/d/FAKE_ZOOM_ID/view", evidence_uris)
+        self.assertIn("https://drive.google.com/file/d/FAKE_GH_ID/view", evidence_uris)
+        self.assertIn("https://drive.google.com/file/d/FAKE_KBANK_ID/view", evidence_uris)
         doc.close()
 
     def test_zero_payment_and_unmatched_receipts_excluded_from_records(self) -> None:

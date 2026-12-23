@@ -10,14 +10,25 @@ from typing import Any
 import click
 import pymupdf
 
-from finops.config import Settings, Workspace, require_registry
+from finops.config import Settings, Workspace, load_drive_state, require_registry
 from finops.parsers import detect_pdf_provider
 from finops.reconcile import build_receipt_index, run_reconciliation
 
 NAVY = (27 / 255, 54 / 255, 93 / 255)  # #1B365D
 RED = (220 / 255, 38 / 255, 38 / 255)  # #DC2626
+LINK_BLUE = (29 / 255, 78 / 255, 216 / 255)  # #1D4ED8
 TEXT_DARK = (34 / 255, 34 / 255, 34 / 255)
 TEXT_MUTED = (100 / 255, 116 / 255, 139 / 255)
+
+
+def _resolve_statement_drive_url(drive_state: dict[str, Any], fname: str) -> str:
+    """Resolve a statement or card-proof filename to its Google Drive URL, if synced."""
+    files_map = drive_state.get("files", {})
+    for candidate in (f"statements/{fname}", f"statements/card-proofs/{fname}", fname):
+        info = files_map.get(candidate)
+        if isinstance(info, dict) and info.get("url"):
+            return str(info["url"])
+    return ""
 
 
 def render_annotated_kbank_page(
@@ -41,7 +52,12 @@ def render_annotated_kbank_page(
     return data
 
 
-def add_header_bar(page: pymupdf.Page, title: str, subtitle: str) -> None:
+def add_header_bar(
+    page: pymupdf.Page,
+    title: str,
+    subtitle: str,
+    drive_url: str = "",
+) -> None:
     pw = page.rect.width
     bar = pymupdf.Rect(0, 0, pw, 56)
     page.draw_rect(bar, color=None, fill=NAVY)
@@ -56,6 +72,17 @@ def add_header_bar(page: pymupdf.Page, title: str, subtitle: str) -> None:
         fontname="helv",
         color=(0.86, 0.90, 0.96),
     )
+    if drive_url:
+        link_rect = pymupdf.Rect(pw - 114.0, 13.0, pw - 32.0, 30.0)
+        page.insert_textbox(
+            link_rect,
+            "[Open on Drive]",
+            fontsize=7.8,
+            fontname="hebo",
+            color=(0.75, 0.87, 1.0),
+            align=pymupdf.TEXT_ALIGN_RIGHT,
+        )
+        page.insert_link({"kind": pymupdf.LINK_URI, "from": link_rect, "uri": drive_url})
 
 
 def build_settlement_report(
@@ -67,6 +94,7 @@ def build_settlement_report(
     """Generate out/<YYYY-MM>-<GRANT>-Settlement.pdf and return its path."""
     recon = run_reconciliation(ws, settings)
     registry = require_registry(ws, settings)
+    drive_state = load_drive_state(ws)
     receipt_index = build_receipt_index(ws)
     curr = settings.currency
 
@@ -102,6 +130,7 @@ def build_settlement_report(
         color: tuple[float, float, float] = TEXT_DARK,
         fs: float = 8.5,
         right_last: bool = True,
+        cell_links: dict[int, str] | None = None,
     ) -> None:
         rect = pymupdf.Rect(margin, y_pos, a4_w - margin, y_pos + h)
         p1.draw_rect(rect, color=(0.82, 0.84, 0.87), fill=bg, width=0.5)
@@ -114,9 +143,13 @@ def build_settlement_report(
                 pymupdf.TEXT_ALIGN_RIGHT if (idx == 4 and right_last) else pymupdf.TEXT_ALIGN_LEFT
             )
             box = pymupdf.Rect(x0 + 5.0, y_pos + 4.0, x1 - 5.0, y_pos + h - 2.0)
+            url = (cell_links or {}).get(idx, "")
+            cell_color = LINK_BLUE if (url and not bold) else color
             p1.insert_textbox(
-                box, text.replace("—", "-"), fontsize=fs, fontname=fn, color=color, align=align
+                box, text.replace("—", "-"), fontsize=fs, fontname=fn, color=cell_color, align=align
             )
+            if url:
+                p1.insert_link({"kind": pymupdf.LINK_URI, "from": box, "uri": url})
 
     draw_table_row(
         ["Item / Project", "Date", "Invoice Filename", "Bank Ref(s)", f"Total ({curr})"],
@@ -135,6 +168,8 @@ def build_settlement_report(
 
     grand_total = 0.0
     unmatched_items: list[dict[str, Any]] = []
+    used_statements: dict[str, str] = {}
+    has_receipt_links = False
     for bl in sorted(grouped.keys()):
         p1.draw_rect(
             pymupdf.Rect(margin, y, a4_w - margin, y + 21.0),
@@ -160,6 +195,36 @@ def build_settlement_report(
             else:
                 ref_lbl = ", ".join(refs_list)
                 row_h = 26.0
+
+            item_stmts: list[str] = []
+            for t in it.get("matched_txns", []):
+                sname = str(t.get("statement_file") or "")
+                if sname and sname not in item_stmts:
+                    item_stmts.append(sname)
+                    used_statements.setdefault(
+                        sname, _resolve_statement_drive_url(drive_state, sname)
+                    )
+            cell_links: dict[int, str] = {}
+            rec_url = str(it.get("drive_url") or "")
+            if rec_url:
+                cell_links[2] = rec_url
+                has_receipt_links = True
+            stmt_url = ""
+            for sname in item_stmts:
+                if used_statements.get(sname):
+                    stmt_url = used_statements[sname]
+                    break
+            if not stmt_url:
+                for pf in it.get("proof_files", []):
+                    pf_name = str(pf or "")
+                    pf_url = _resolve_statement_drive_url(drive_state, pf_name) if pf_name else ""
+                    if pf_url:
+                        used_statements.setdefault(pf_name, pf_url)
+                        stmt_url = pf_url
+                        break
+            if stmt_url:
+                cell_links[3] = stmt_url
+
             draw_table_row(
                 [
                     str(it["project"]),
@@ -171,6 +236,7 @@ def build_settlement_report(
                 y,
                 h=row_h,
                 fs=7.6,
+                cell_links=cell_links,
             )
             y += row_h
         grand_total += sub
@@ -196,6 +262,34 @@ def build_settlement_report(
     )
     y += 46.0
 
+    linked_stmts = [(name, url) for name, url in used_statements.items() if url]
+    if linked_stmts:
+        p1.insert_text(
+            (margin, y),
+            "Source Bank Statements (Google Drive):",
+            fontsize=8.0,
+            fontname="hebo",
+            color=NAVY,
+        )
+        y += 13.0
+        for sname, surl in linked_stmts:
+            p1.insert_text(
+                (margin, y),
+                f"• {sname}  -  {surl}",
+                fontsize=7.6,
+                fontname="helv",
+                color=LINK_BLUE,
+            )
+            p1.insert_link(
+                {
+                    "kind": pymupdf.LINK_URI,
+                    "from": pymupdf.Rect(margin, y - 9.0, a4_w - margin, y + 3.0),
+                    "uri": surl,
+                }
+            )
+            y += 12.0
+        y += 6.0
+
     notes_lines = [
         "Notes:",
         "• Each following evidence section pairs the original vendor invoice/receipt "
@@ -203,6 +297,11 @@ def build_settlement_report(
         "• Matched debit card transactions (including split cloud threshold charges) "
         "are highlighted in red automatically.",
     ]
+    if has_receipt_links or linked_stmts:
+        notes_lines.append(
+            "• Click any blue filename, Bank Ref, or statement link to open/download "
+            "the original PDF on Drive."
+        )
     for it in unmatched_items:
         notes_lines.append(
             f"• Pending bank statement match: {it['project']} ({it['invoice_file']}, "
@@ -261,7 +360,10 @@ def build_settlement_report(
                     ep = out_doc.new_page(width=a4_w, height=a4_h)
                     page_counter += 1
                     add_header_bar(
-                        ep, f"{it['project']} — Invoice ({fname}, p.{sp_idx + 1})", subtitle
+                        ep,
+                        f"{it['project']} — Invoice ({fname}, p.{sp_idx + 1})",
+                        subtitle,
+                        drive_url=str(it.get("drive_url") or ""),
                     )
                     ep.show_pdf_page(
                         pymupdf.Rect(24, 66, a4_w - 24, a4_h - 32),
@@ -280,7 +382,12 @@ def build_settlement_report(
             else:
                 ep = out_doc.new_page(width=a4_w, height=a4_h)
                 page_counter += 1
-                add_header_bar(ep, f"{it['project']} — Payment Receipt ({fname})", subtitle)
+                add_header_bar(
+                    ep,
+                    f"{it['project']} — Payment Receipt ({fname})",
+                    subtitle,
+                    drive_url=str(it.get("drive_url") or ""),
+                )
                 ep.insert_image(
                     pymupdf.Rect(30, 74, a4_w - 30, a4_h - 40),
                     filename=str(inv_path),
@@ -310,6 +417,7 @@ def build_settlement_report(
                     f"{it['project']} — Statement Proof ({stmt_name})",
                     f"Highlighted row(s): {it['kbank_refs']}  |  "
                     f"Matched Total: {float(it['paid_thb']):,.2f} {curr}",
+                    drive_url=used_statements.get(stmt_name, ""),
                 )
                 kp.insert_image(
                     pymupdf.Rect(24, 66, a4_w - 24, a4_h - 32),
